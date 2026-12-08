@@ -30,3 +30,10 @@ add interface=ether1 name=client1
 add gateway=192.168.99.1
 /system identity
 set name=SW-ACCESS1
+
+
+/interface bridge port add bridge=bridge1 interface=ether5 frame-types=admit-only-vlan-tagged
+/interface bridge vlan set [find vlan-ids=10] tagged=ether1,ether5
+/interface bridge vlan set [find vlan-ids=20] tagged=ether1,ether5
+/interface bridge vlan set [find vlan-ids=30] tagged=ether1,ether5
+/interface bridge vlan set [find vlan-ids=99] tagged=ether1,ether5,bridge1

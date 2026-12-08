@@ -122,7 +122,49 @@ I split the lab network into one VLAN per department and made R1 route between t
 * The Cloud node was lost after the restart, so I rebuilt it and bound it to eth0 only.
 * The DHCP replies from DC2 would not have reached the new VLANs while its default gateway pointed at my host PC. I changed the gateway to R1.
 
-### Not done yet
-* The new scopes still need to be added to the DHCP failover relationship between DC01 and DC2
-* ACLs between VLANs, so departments cannot reach each other
-* Redundancy, QoS and 802.1X authentication
+## DHCP failover for all VLANs
+
+I added the Finance, HR and IT scopes to the failover relationship, so every department is protected, not just the Servers network.
+
+* The relationship between DC01 and DC2 now covers all four scopes
+* Both servers showed the state Normal, and DC01 received the new scopes automatically
+* DC01 also needed its default gateway changed to R1, otherwise it would send replies to my host PC
+
+![Failover with all scopes](screenshots/29-failover-all-scopes.png)
+
+## Router redundancy with VRRP
+
+I added a second router, R2, so the network survives the loss of one router. Both routers share a virtual gateway address on each network, using VRRP, an open standard that works across vendors.
+
+| Network | Virtual gateway | R1 | R2 |
+|---|---|---|---|
+| Servers | 192.168.100.254 | 192.168.100.252 | 192.168.100.253 |
+| Finance | 192.168.10.1 | 192.168.10.252 | 192.168.10.253 |
+| HR | 192.168.20.1 | 192.168.20.252 | 192.168.20.253 |
+| IT | 192.168.30.1 | 192.168.30.252 | 192.168.30.253 |
+| Management | 192.168.99.1 | 192.168.99.252 | 192.168.99.253 |
+
+* R1 has priority 110 and is the preferred router. R2 keeps the default of 100.
+* Clients and servers keep the same gateway address, so nothing needs changing on them when a router fails
+* R2 connects to the access switch with a second trunk link
+* Both routers relay DHCP to both domain controllers
+
+### Test
+* I ran a continuous ping from an Alpine node to DC2 and stopped R1
+* A few pings timed out, then replies resumed through R2, which became the VRRP master
+* When R1 came back it took the master role again
+
+![VRRP master and backup](screenshots/30-vrrp-master-backup.png)
+![VRRP failover test](screenshots/31-vrrp-failover-test.png)
+
+### Problems I hit and how I fixed them
+* After a restart, the Alpine nodes had no address and the ping said network unreachable, because their network settings do not survive a restart. I requested a new lease with udhcpc.
+
+### Configs
+Device configurations are saved in the configs folder: R1, R2 and SW-ACCESS1.
+
+## Not done yet
+* Access lists between VLANs, so departments cannot reach each other
+* QoS with DiffServ
+* 802.1X authentication with NPS and RADIUS
+* Security hardening (DHCP snooping, port security, management access)
